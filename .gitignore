@@ -1,0 +1,14 @@
+# Virtual environments
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.pyc
+
+# SQLite database
+rssd.db
+
+# OS junk
+.DS_Store
+Thumbs.db
