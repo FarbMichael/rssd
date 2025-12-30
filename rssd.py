@@ -85,6 +85,36 @@ def init_db(connection: sqlite3.Connection) -> None:
     )
     connection.commit()
 
+def is_it_id(s: str)->bool:
+    """
+
+    :param s: the user input after the remove command
+    :return: true if the str is digit - id.
+    """
+    s = s.strip()
+    return s.isdigit()
+
+def remove_feed(connection: sqlite3.Connection, identifier: str) -> int:
+    """
+    remove feeds by id or url.
+    :param connection: the db connection.
+    :param identifier: can be url or id of the feed.
+    :return:  1 for deleted and 0 for no deleted.
+    """
+    identifier = identifier.strip()
+    if not identifier:# empty
+        raise ValueError("Empty identifier")
+    # identifier is id
+    if is_it_id(identifier):
+        feed_id = int(identifier)
+        cur = connection.execute("DELETE FROM feeds WHERE id = ?", (feed_id,))
+        connection.commit()
+        return cur.rowcount
+
+    # identifier is url
+    cur = connection.execute("DELETE FROM feeds WHERE url = ?", (identifier,))
+    connection.commit()
+    return cur.rowcount
 
 def add_feed(connection: sqlite3.Connection, url: str) -> int:
     """
@@ -96,9 +126,9 @@ def add_feed(connection: sqlite3.Connection, url: str) -> int:
         raise ValueError("Empty URL")
 
     try:
-        current = connection.execute("INSERT INTO feeds (url) VALUES (?)", (url,))
+        cur = connection.execute("INSERT INTO feeds (url) VALUES (?)", (url,))
         connection.commit()
-        return int(current.lastrowid)
+        return int(cur.lastrowid)
     except sqlite3.IntegrityError:
         row = connection.execute("SELECT id FROM feeds WHERE url = ?", (url,)).fetchone()
         if row is None:
@@ -136,6 +166,31 @@ def init() -> None:
     finally:
         connection.close()
 
+@app.command()
+def remove(identifier: str) -> None:
+    """
+    Remove a feed.
+    :param the identifier to remove, could be id or url:
+    :examples: remove 2
+               remove https://www.theverge.com/rss/index.xml
+
+    """
+    connection = connect_db()
+    try:
+        init_db(connection)
+        deleted = remove_feed(connection, identifier)
+        # not removed
+        if deleted == 0:
+            typer.echo("No matching feed found.")
+            raise typer.Exit(code=1)
+        # removed
+        typer.echo(f"Removed feed.")
+
+    except ValueError as e:
+        typer.echo(f"ERROR: {e}")
+        raise typer.Exit(code=1)
+    finally:
+        connection.close()
 
 @app.command()
 def add(url: str) -> None:
